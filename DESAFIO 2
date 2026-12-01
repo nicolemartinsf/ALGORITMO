@@ -1,0 +1,865 @@
+# ChampPy - Sistema de Gerenciamento de Campeonatos Esportivos
+
+# Cada equipe é um dicionário neste formato:
+# {
+#     "codigo": 101, "nome": "Atlético Vale",
+#     "cidade": "São José dos Campos", "treinador": "Carlos Almeida",
+#     "PJ": 0, "V": 0, "E": 0, "D": 0,
+#     "GP": 0, "GC": 0, "SG": 0, "PTS": 0
+# }
+equipes = []
+
+# Cada partida é um dicionário neste formato:
+# {"mandante": 101, "visitante": 102, "gols_mandante": 3, "gols_visitante": 1}
+partidas = []
+
+
+def exibir_menu():
+    """Apresenta o menu principal."""
+    print()
+    print("=" * 36)
+    print("CHAMPPY | MENU PRINCIPAL")
+    print("=" * 36)
+    print("1 - Cadastrar equipe")
+    print("2 - Listar equipes")
+    print("3 - Registrar partida")
+    print("4 - Consultar equipe")
+    print("5 - Consultar resultados")
+    print("6 - Exibir classificação")
+    print("7 - Consultar resumo do campeonato")
+    print("8 - Alterar cadastro de equipe")
+    print("9 - Excluir equipe")
+    print("10 - Visualizar matriz de confrontos")
+    print("11 - Consultar análise estatística")
+    print("12 - Consultar ranking de aproveitamento")
+    print("13 - Realizar busca recursiva")
+    print("14 - Calcular total de gols por recursão")
+    print("15 - Gerar relatório consolidado")
+    print("0 - Encerrar aplicação")
+
+
+# ---------- Funções auxiliares ----------
+
+def ler_codigo(mensagem):
+    """Lê um código e confere se é inteiro. Retorna o código (int) ou None se for inválido."""
+    texto = input(mensagem).strip()
+
+    # confere antes de converter, para o int() não dar erro com letras
+    if not texto.isdigit():
+        print("Erro: o código deve ser um número inteiro.")
+        return None
+
+    return int(texto)
+
+
+def buscar_equipe(codigo):
+    """Busca uma equipe pelo código (int). Retorna a equipe (dict) ou None."""
+    for equipe in equipes:
+        if equipe["codigo"] == codigo:
+            return equipe
+    return None  # só chega aqui se o for terminou sem achar
+
+
+def pedir_equipe(mensagem):
+    """Pede um código e localiza a equipe. Retorna a equipe (dict) ou None."""
+    codigo = ler_codigo(mensagem)
+    if codigo is None:
+        return None
+
+    equipe = buscar_equipe(codigo)
+    if equipe is None:
+        print("Erro: não existe equipe com esse código.")
+    return equipe
+
+
+def ler_gols(mensagem):
+    """Lê os gols e repete o pedido até receber um inteiro >= 0. Retorna int."""
+    while True:
+        texto = input(mensagem).strip()
+        # "-1" não passa no isdigit(), então negativos são recusados
+        if texto.isdigit():
+            return int(texto)
+        print("Erro: informe um número inteiro maior ou igual a zero.")
+
+
+def validar_nome(nome, codigo_ignorado=None):
+    """
+    Confere se o nome pode ser usado.
+    Parâmetros: nome (str) e codigo_ignorado (int), usado ao alterar uma equipe
+    para ela não conflitar com o próprio nome.
+    Retorna a mensagem de erro (str) ou None se estiver válido.
+    """
+    if not nome:
+        return "Erro: o nome da equipe é obrigatório."
+
+    for equipe in equipes:
+        if equipe["nome"].lower() == nome.lower() and equipe["codigo"] != codigo_ignorado:
+            return "Erro: já existe uma equipe com esse nome."
+
+    return None
+
+
+def equipe_tem_partidas(codigo):
+    """Recebe o código (int). Retorna True se a equipe já jogou alguma partida."""
+    for partida in partidas:
+        if partida["mandante"] == codigo or partida["visitante"] == codigo:
+            return True
+    return False
+
+
+def descrever_partida(partida):
+    """Recebe uma partida. Retorna o texto 'Mandante 3 x 1 Visitante'."""
+    nome_mandante = buscar_equipe(partida["mandante"])["nome"]
+    nome_visitante = buscar_equipe(partida["visitante"])["nome"]
+    return (f"{nome_mandante} {partida['gols_mandante']} x "
+            f"{partida['gols_visitante']} {nome_visitante}")
+
+
+def calcular_largura_nome(lista):
+    """Recebe uma lista de equipes. Retorna a largura do maior nome (mínimo 6) para alinhar as tabelas."""
+    largura = 6
+    for equipe in lista:
+        if len(equipe["nome"]) > largura:
+            largura = len(equipe["nome"])
+    return largura
+
+
+# ---------- Etapa 1 ----------
+
+def cadastrar_equipe():
+    """Cadastra uma equipe, com as validações do enunciado."""
+    print()
+    print("--- CADASTRO DE EQUIPE ---")
+
+    codigo = ler_codigo("Código da equipe: ")
+    if codigo is None:
+        return
+
+    if buscar_equipe(codigo) is not None:
+        print("Erro: já existe uma equipe com esse código.")
+        return
+
+    nome = input("Nome da equipe: ").strip()
+    erro = validar_nome(nome)
+    if erro is not None:
+        print(erro)
+        return
+
+    cidade = input("Cidade de origem: ").strip()
+    if not cidade:
+        print("Erro: a cidade de origem é obrigatória.")
+        return
+
+    treinador = input("Nome do treinador: ").strip()
+    if not treinador:
+        print("Erro: o nome do treinador é obrigatório.")
+        return
+
+    # indicadores começam zerados
+    equipe = {
+        "codigo": codigo,
+        "nome": nome,
+        "cidade": cidade,
+        "treinador": treinador,
+        "PJ": 0, "V": 0, "E": 0, "D": 0,
+        "GP": 0, "GC": 0, "SG": 0, "PTS": 0
+    }
+
+    equipes.append(equipe)
+    print("Equipe cadastrada com sucesso!")
+
+
+def listar_equipes():
+    """Lista as equipes na ordem de cadastro."""
+    print()
+    print("--- EQUIPES CADASTRADAS ---")
+
+    if len(equipes) == 0:
+        print("Nenhuma equipe cadastrada ainda.")
+    else:
+        for equipe in equipes:
+            print(f"Código: {equipe['codigo']} | Nome: {equipe['nome']} | "
+                  f"Cidade: {equipe['cidade']} | Treinador: {equipe['treinador']}")
+
+
+def atualizar_estatisticas(mandante, visitante, gols_mandante, gols_visitante):
+    """
+    Atualiza os indicadores das duas equipes depois de uma partida.
+    Parâmetros: mandante e visitante (dict), gols de cada um (int). Sem retorno.
+    """
+    mandante["PJ"] += 1
+    visitante["PJ"] += 1
+
+    # os gols que um marca são os que o outro sofre
+    mandante["GP"] += gols_mandante
+    mandante["GC"] += gols_visitante
+    visitante["GP"] += gols_visitante
+    visitante["GC"] += gols_mandante
+
+    mandante["SG"] = mandante["GP"] - mandante["GC"]
+    visitante["SG"] = visitante["GP"] - visitante["GC"]
+
+    if gols_mandante > gols_visitante:
+        mandante["V"] += 1
+        mandante["PTS"] += 3
+        visitante["D"] += 1
+    elif gols_visitante > gols_mandante:
+        visitante["V"] += 1
+        visitante["PTS"] += 3
+        mandante["D"] += 1
+    else:
+        mandante["E"] += 1
+        visitante["E"] += 1
+        mandante["PTS"] += 1
+        visitante["PTS"] += 1
+
+
+def registrar_partida():
+    """Registra uma partida e atualiza as estatísticas das equipes."""
+    print()
+    print("--- REGISTRO DE PARTIDA ---")
+
+    mandante = pedir_equipe("Código da equipe mandante: ")
+    if mandante is None:
+        return
+
+    visitante = pedir_equipe("Código da equipe visitante: ")
+    if visitante is None:
+        return
+
+    if mandante["codigo"] == visitante["codigo"]:
+        print("Erro: uma equipe não pode enfrentar a si mesma.")
+        return
+
+    # o mesmo mando de campo só pode ser registrado uma vez
+    # (o confronto invertido é permitido)
+    for partida in partidas:
+        if (partida["mandante"] == mandante["codigo"]
+                and partida["visitante"] == visitante["codigo"]):
+            print("Erro: esse confronto (com esse mando de campo) já foi registrado.")
+            return
+
+    gols_mandante = ler_gols(f"Gols de {mandante['nome']} (mandante): ")
+    gols_visitante = ler_gols(f"Gols de {visitante['nome']} (visitante): ")
+
+    partidas.append({
+        "mandante": mandante["codigo"],
+        "visitante": visitante["codigo"],
+        "gols_mandante": gols_mandante,
+        "gols_visitante": gols_visitante
+    })
+
+    atualizar_estatisticas(mandante, visitante, gols_mandante, gols_visitante)
+    print("Partida registrada com sucesso!")
+    print(descrever_partida(partidas[-1]))
+
+
+def consultar_equipe():
+    """Mostra os dados e o desempenho de uma equipe."""
+    print()
+    equipe = pedir_equipe("Código da equipe: ")
+    if equipe is None:
+        return
+
+    print()
+    print("=" * 36)
+    print(" DESEMPENHO DA EQUIPE")
+    print("=" * 36)
+    print(f"Código: {equipe['codigo']}")
+    print(f"Equipe: {equipe['nome']}")
+    print(f"Cidade: {equipe['cidade']}")
+    print(f"Treinador: {equipe['treinador']}")
+    print(f"Partidas jogadas: {equipe['PJ']}")
+    print(f"Vitórias: {equipe['V']}")
+    print(f"Empates: {equipe['E']}")
+    print(f"Derrotas: {equipe['D']}")
+    print(f"Gols marcados: {equipe['GP']}")
+    print(f"Gols sofridos: {equipe['GC']}")
+    print(f"Saldo de gols: {equipe['SG']:+d}")
+    print(f"Pontos conquistados: {equipe['PTS']}")
+    print("=" * 36)
+
+
+def listar_resultados():
+    """Lista os resultados das partidas registradas."""
+    print()
+    if len(partidas) == 0:
+        print("Nenhuma partida registrada ainda.")
+        return
+
+    print("RESULTADOS REGISTRADOS")
+    for partida in partidas:
+        print(descrever_partida(partida))
+
+
+def chave_classificacao(equipe):
+    """
+    Recebe uma equipe (dict). Retorna a tupla usada para ordenar a classificação.
+    O sinal de menos faz o sorted() colocar o maior valor primeiro;
+    o nome vem por último, em ordem alfabética.
+    """
+    return (-equipe["PTS"], -equipe["V"], -equipe["SG"], -equipe["GP"],
+            equipe["nome"].lower())
+
+
+def ordenar_classificacao():
+    """Retorna uma nova lista de equipes ordenada pela classificação (a original não muda)."""
+    return sorted(equipes, key=chave_classificacao)
+
+
+def gerar_classificacao():
+    """Exibe a tabela de classificação."""
+    print()
+    if len(equipes) == 0:
+        print("Nenhuma equipe cadastrada ainda.")
+        return
+
+    classificacao = ordenar_classificacao()
+    largura = calcular_largura_nome(classificacao)
+
+    print("TABELA DE CLASSIFICAÇÃO")
+    print(f"{'Pos.':<5}{'Equipe':<{largura}}  {'PJ':>3} {'V':>3} {'E':>3} "
+          f"{'D':>3} {'GP':>4} {'GC':>4} {'SG':>4} {'PTS':>4}")
+
+    for i in range(len(classificacao)):
+        equipe = classificacao[i]
+        posicao = f"{i + 1}º"
+        print(f"{posicao:<5}{equipe['nome']:<{largura}}  {equipe['PJ']:>3} "
+              f"{equipe['V']:>3} {equipe['E']:>3} {equipe['D']:>3} "
+              f"{equipe['GP']:>4} {equipe['GC']:>4} {equipe['SG']:>+4d} "
+              f"{equipe['PTS']:>4}")
+
+
+# ---------- Cálculos usados nos relatórios ----------
+
+def total_gols_partida(partida):
+    """Recebe uma partida (dict). Retorna o total de gols dos dois times."""
+    return partida["gols_mandante"] + partida["gols_visitante"]
+
+
+def calcular_total_gols():
+    """Soma os gols de todas as partidas usando for. Retorna int."""
+    total = 0
+    for partida in partidas:
+        total += total_gols_partida(partida)
+    return total
+
+
+def contar_resultados():
+    """Retorna a tupla (vitórias dos mandantes, vitórias dos visitantes, empates)."""
+    vitorias_mandantes = 0
+    vitorias_visitantes = 0
+    empates = 0
+
+    for partida in partidas:
+        if partida["gols_mandante"] > partida["gols_visitante"]:
+            vitorias_mandantes += 1
+        elif partida["gols_mandante"] < partida["gols_visitante"]:
+            vitorias_visitantes += 1
+        else:
+            empates += 1
+
+    return vitorias_mandantes, vitorias_visitantes, empates
+
+
+def calcular_aproveitamento(equipe):
+    """Recebe uma equipe (dict). Retorna A = PTS / (PJ x 3) x 100, ou 0 se PJ for 0."""
+    if equipe["PJ"] == 0:
+        return 0.0
+    return equipe["PTS"] / (equipe["PJ"] * 3) * 100
+
+
+def partida_mais_gols():
+    """Retorna a partida com mais gols (a primeira registrada, se empatar) ou None."""
+    maior = None
+    for partida in partidas:
+        if maior is None or total_gols_partida(partida) > total_gols_partida(maior):
+            maior = partida
+    return maior
+
+
+def diferenca_gols(partida):
+    """Recebe uma partida (dict). Retorna a diferença absoluta de gols."""
+    return abs(partida["gols_mandante"] - partida["gols_visitante"])
+
+
+def partida_maior_diferenca():
+    """Retorna a partida com maior diferença de gols (a primeira registrada, se empatar) ou None."""
+    maior = None
+    for partida in partidas:
+        if maior is None or diferenca_gols(partida) > diferenca_gols(maior):
+            maior = partida
+    return maior
+
+
+# Nas funções abaixo o desempate é pelo nome, em ordem alfabética.
+
+def melhor_ataque():
+    """Retorna a equipe com mais gols marcados ou None se não há partidas."""
+    if len(partidas) == 0:
+        return None
+    return sorted(equipes, key=lambda e: (-e["GP"], e["nome"].lower()))[0]
+
+
+def melhor_defesa():
+    """Retorna a equipe com menor média de gols sofridos por jogo (só quem já jogou) ou None."""
+    jogaram = []
+    for equipe in equipes:
+        if equipe["PJ"] >= 1:
+            jogaram.append(equipe)
+
+    if len(jogaram) == 0:
+        return None
+    return sorted(jogaram, key=lambda e: (e["GC"] / e["PJ"], e["nome"].lower()))[0]
+
+
+def maior_saldo():
+    """Retorna a equipe com maior saldo de gols positivo ou None se ninguém tem."""
+    if len(partidas) == 0:
+        return None
+    melhor = sorted(equipes, key=lambda e: (-e["SG"], e["nome"].lower()))[0]
+    if melhor["SG"] <= 0:
+        return None
+    return melhor
+
+
+def maior_aproveitamento():
+    """Retorna a equipe com maior aproveitamento ou None se não há partidas."""
+    if len(partidas) == 0:
+        return None
+    return sorted(equipes,
+                  key=lambda e: (-calcular_aproveitamento(e), e["nome"].lower()))[0]
+
+
+def resumo_campeonato():
+    """Mostra os indicadores gerais do campeonato."""
+    print()
+    print("=" * 36)
+    print(" RESUMO DO CAMPEONATO")
+    print("=" * 36)
+    print(f"Total de equipes cadastradas: {len(equipes)}")
+    print(f"Total de partidas realizadas: {len(partidas)}")
+
+    # sem partidas não dá para calcular a média (evita divisão por zero)
+    if len(partidas) == 0:
+        print("Ainda não existem dados suficientes para calcular gols e médias.")
+        return
+
+    total = calcular_total_gols()
+    media = total / len(partidas)
+    vitorias_mandantes, vitorias_visitantes, empates = contar_resultados()
+
+    print(f"Total de gols marcados: {total}")
+    print(f"Média de gols por partida: {media:.2f}")
+    print(f"Partidas terminadas em empate: {empates}")
+    print(f"Partidas com vencedor: {vitorias_mandantes + vitorias_visitantes}")
+
+
+# ---------- Etapa 2 ----------
+
+def alterar_equipe():
+    """Altera nome, cidade ou treinador de uma equipe (código e estatísticas não mudam)."""
+    print()
+    print("--- ALTERAR CADASTRO DE EQUIPE ---")
+
+    equipe = pedir_equipe("Código da equipe que deseja alterar: ")
+    if equipe is None:
+        return
+
+    while True:
+        print()
+        print(f"Equipe: {equipe['nome']} | Cidade: {equipe['cidade']} | "
+              f"Treinador: {equipe['treinador']}")
+        print("O que deseja alterar?")
+        print("1 - Nome")
+        print("2 - Cidade")
+        print("3 - Treinador")
+        print("0 - Voltar ao menu principal")
+        opcao = input("Informe a opção desejada: ").strip()
+
+        match opcao:
+            case "1":
+                novo_nome = input("Novo nome: ").strip()
+                erro = validar_nome(novo_nome, equipe["codigo"])
+                if erro is not None:
+                    print(erro)
+                else:
+                    equipe["nome"] = novo_nome
+                    print("Nome alterado com sucesso!")
+            case "2":
+                nova_cidade = input("Nova cidade: ").strip()
+                if not nova_cidade:
+                    print("Erro: a cidade de origem é obrigatória.")
+                else:
+                    equipe["cidade"] = nova_cidade
+                    print("Cidade alterada com sucesso!")
+            case "3":
+                novo_treinador = input("Novo treinador: ").strip()
+                if not novo_treinador:
+                    print("Erro: o nome do treinador é obrigatório.")
+                else:
+                    equipe["treinador"] = novo_treinador
+                    print("Treinador alterado com sucesso!")
+            case "0":
+                break
+            case _:
+                print("Opção inválida! Tente novamente.")
+
+
+def excluir_equipe():
+    """Exclui uma equipe sem partidas, depois de o usuário confirmar."""
+    print()
+    print("--- EXCLUIR EQUIPE ---")
+
+    equipe = pedir_equipe("Código da equipe que deseja excluir: ")
+    if equipe is None:
+        return
+
+    if equipe_tem_partidas(equipe["codigo"]):
+        print("Erro: a equipe já participou de partidas e não pode ser excluída.")
+        return
+
+    confirmacao = input(f"Confirma a exclusão da equipe {equipe['nome']}? (S/N): ")
+    if confirmacao.strip().upper() == "S":
+        equipes.remove(equipe)
+        print("Equipe excluída com sucesso!")
+    else:
+        print("Exclusão cancelada.")
+
+
+def criar_matriz(tamanho, valor_inicial):
+    """Cria uma matriz quadrada (lista de listas) com tamanho x tamanho posições iguais a valor_inicial."""
+    matriz = []
+    for i in range(tamanho):
+        linha = []
+        for j in range(tamanho):
+            linha.append(valor_inicial)
+        matriz.append(linha)
+    return matriz
+
+
+def obter_indice_equipe(codigo):
+    """Recebe o código (int). Retorna a posição da equipe na lista 'equipes' ou -1."""
+    for i in range(len(equipes)):
+        if equipes[i]["codigo"] == codigo:
+            return i
+    return -1
+
+
+def construir_matrizes_confrontos():
+    """
+    Monta as matrizes a partir das partidas registradas.
+    Linha = mandante, coluna = visitante; -1 = sem resultado (inclui a diagonal).
+    Retorna (gols_marcados, gols_sofridos), ambas do ponto de vista do mandante.
+    """
+    n = len(equipes)
+    gols_marcados = criar_matriz(n, -1)
+    gols_sofridos = criar_matriz(n, -1)
+
+    for partida in partidas:
+        linha = obter_indice_equipe(partida["mandante"])
+        coluna = obter_indice_equipe(partida["visitante"])
+        gols_marcados[linha][coluna] = partida["gols_mandante"]
+        gols_sofridos[linha][coluna] = partida["gols_visitante"]
+
+    return gols_marcados, gols_sofridos
+
+
+def exibir_matriz(titulo, matriz):
+    """Mostra a matriz no terminal, com os códigos das equipes nas margens."""
+    print()
+    print(titulo)
+
+    cabecalho = f"{'':>8}"
+    for equipe in equipes:
+        cabecalho += f"{equipe['codigo']:>6}"
+    print(cabecalho)
+
+    for i in range(len(matriz)):
+        texto = f"{equipes[i]['codigo']:>8}"
+        for valor in matriz[i]:
+            texto += f"{valor:>6}"
+        print(texto)
+
+
+def visualizar_matriz_confrontos():
+    """Exibe as matrizes de gols marcados e de gols sofridos pelo mandante."""
+    print()
+    print("--- MATRIZ DE CONFRONTOS ---")
+
+    if len(equipes) < 2:
+        print("Cadastre pelo menos duas equipes para visualizar a matriz.")
+        return
+
+    gols_marcados, gols_sofridos = construir_matrizes_confrontos()
+
+    print("Linhas = equipe mandante | Colunas = equipe visitante")
+    print("-1 = confronto ainda não realizado")
+    exibir_matriz("Gols marcados pelo mandante:", gols_marcados)
+    exibir_matriz("Gols sofridos pelo mandante:", gols_sofridos)
+
+
+def analise_estatistica():
+    """Exibe o relatório estatístico do campeonato."""
+    print()
+    print("=" * 40)
+    print(" ANÁLISE ESTATÍSTICA DE DESEMPENHO")
+    print("=" * 40)
+
+    if len(partidas) == 0:
+        print("Ainda não existem dados suficientes para a análise estatística.")
+        return
+
+    total = calcular_total_gols()
+    media = total / len(partidas)
+    empates = contar_resultados()[2]  # o 3º valor da tupla é a quantidade de empates
+    percentual_empates = empates / len(partidas) * 100
+
+    print(f"Média de gols por partida: {media:.2f}")
+
+    goleada = partida_maior_diferenca()
+    print(f"Maior goleada: {descrever_partida(goleada)} "
+          f"(diferença de {diferenca_gols(goleada)} gols)")
+
+    ataque = melhor_ataque()
+    print(f"Melhor ataque: {ataque['nome']} ({ataque['GP']} gols marcados)")
+
+    defesa = melhor_defesa()
+    media_defesa = defesa["GC"] / defesa["PJ"]
+    print(f"Melhor defesa: {defesa['nome']} "
+          f"({media_defesa:.2f} gols sofridos por jogo)")
+
+    saldo = maior_saldo()
+    if saldo is None:
+        print("Maior saldo de gols: nenhuma equipe com saldo positivo ainda.")
+    else:
+        print(f"Maior saldo de gols: {saldo['nome']} ({saldo['SG']:+d})")
+
+    aproveitamento = maior_aproveitamento()
+    print(f"Maior aproveitamento: {aproveitamento['nome']} "
+          f"({calcular_aproveitamento(aproveitamento):.2f}%)")
+
+    print(f"Percentual de empates: {percentual_empates:.2f}%")
+    print(f"Total de gols: {total}")
+
+
+def chave_ranking(equipe):
+    """Recebe uma equipe (dict). Retorna a tupla de ordenação do ranking: aproveitamento, vitórias, saldo e nome."""
+    return (-calcular_aproveitamento(equipe), -equipe["V"], -equipe["SG"],
+            equipe["nome"].lower())
+
+
+def ranking_aproveitamento():
+    """Exibe o ranking de aproveitamento (só equipes que já jogaram)."""
+    print()
+
+    participantes = []
+    for equipe in equipes:
+        if equipe["PJ"] >= 1:
+            participantes.append(equipe)
+
+    if len(participantes) == 0:
+        print("Nenhuma equipe disputou partidas ainda: não há ranking para exibir.")
+        return
+
+    ranking = sorted(participantes, key=chave_ranking)
+    largura = calcular_largura_nome(ranking)
+
+    print("RANKING DE APROVEITAMENTO")
+    print(f"{'Pos.':<5}{'Cód.':>6}  {'Equipe':<{largura}}  {'PJ':>3} "
+          f"{'PTS':>4} {'Aprov.':>8}")
+
+    for i in range(len(ranking)):
+        equipe = ranking[i]
+        posicao = f"{i + 1}º"
+        aproveitamento = f"{calcular_aproveitamento(equipe):.2f}%"
+        print(f"{posicao:<5}{equipe['codigo']:>6}  {equipe['nome']:<{largura}}  "
+              f"{equipe['PJ']:>3} {equipe['PTS']:>4} {aproveitamento:>8}")
+
+
+def buscar_equipe_recursivo(lista, codigo, indice):
+    """
+    Busca recursiva de equipe pelo código, sem for nem while.
+    Parâmetros: lista de equipes, codigo (int) e indice (posição sendo examinada).
+    Retorna a equipe (dict) ou None.
+    """
+    # caso-base: passou do fim da lista sem achar
+    if indice >= len(lista):
+        return None
+
+    # caso-base: achou a equipe
+    if lista[indice]["codigo"] == codigo:
+        return lista[indice]
+
+    # chamada recursiva com a próxima posição
+    return buscar_equipe_recursivo(lista, codigo, indice + 1)
+
+
+def somar_gols_recursivo(lista):
+    """
+    Soma os elementos de uma lista numérica usando recursão, sem for nem while.
+    Parâmetro: lista com o total de gols de cada partida. Retorna a soma (int).
+    """
+    # caso-base: lista vazia
+    if len(lista) == 0:
+        return 0
+
+    # primeiro elemento + soma do restante da lista
+    return lista[0] + somar_gols_recursivo(lista[1:])
+
+
+def realizar_busca_recursiva():
+    """Faz a busca recursiva e compara com a busca convencional."""
+    print()
+    print("--- BUSCA RECURSIVA DE EQUIPE ---")
+
+    codigo = ler_codigo("Código da equipe procurada: ")
+    if codigo is None:
+        return
+
+    resultado_recursivo = buscar_equipe_recursivo(equipes, codigo, 0)
+    resultado_convencional = buscar_equipe(codigo)
+
+    if resultado_recursivo is None:
+        print("Busca recursiva: equipe não encontrada (None).")
+    else:
+        print(f"Busca recursiva: {resultado_recursivo['nome']} "
+              f"({resultado_recursivo['cidade']})")
+
+    if resultado_convencional is None:
+        print("Busca convencional: equipe não encontrada (None).")
+    else:
+        print(f"Busca convencional: {resultado_convencional['nome']} "
+              f"({resultado_convencional['cidade']})")
+
+    if resultado_recursivo == resultado_convencional:
+        print("Comparação: os dois resultados são iguais.")
+    else:
+        print("Comparação: os resultados são DIFERENTES.")
+
+
+def calcular_gols_recursivo():
+    """Calcula o total de gols por recursão e compara com o cálculo por repetição."""
+    print()
+    print("--- TOTAL DE GOLS POR RECURSÃO ---")
+
+    if len(partidas) == 0:
+        print("Nenhuma partida registrada ainda. Total de gols: 0.")
+        return
+
+    gols_por_partida = []
+    for partida in partidas:
+        gols_por_partida.append(total_gols_partida(partida))
+
+    total_recursivo = somar_gols_recursivo(gols_por_partida)
+    total_repeticao = calcular_total_gols()
+
+    print(f"Total de gols do campeonato (recursão): {total_recursivo}")
+    print(f"Total de gols do campeonato (repetição): {total_repeticao}")
+
+    if total_recursivo == total_repeticao:
+        print("Comparação: os dois totais são iguais.")
+    else:
+        print("Comparação: os totais são DIFERENTES.")
+
+
+def relatorio_consolidado():
+    """Gera o relatório consolidado do campeonato."""
+    print()
+    print("=" * 44)
+    print(" RELATÓRIO GERENCIAL CONSOLIDADO")
+    print("=" * 44)
+    print(f"Total de equipes cadastradas: {len(equipes)}")
+    print(f"Total de partidas realizadas: {len(partidas)}")
+
+    if len(partidas) == 0:
+        print("Ainda não existem partidas registradas: não há informações "
+              "suficientes para os demais indicadores.")
+        return
+
+    total = calcular_total_gols()
+    vitorias_mandantes, vitorias_visitantes, empates = contar_resultados()
+
+    print(f"Total de gols marcados: {total}")
+    print(f"Média de gols por partida: {total / len(partidas):.2f}")
+    print(f"Vitórias dos mandantes: {vitorias_mandantes}")
+    print(f"Vitórias dos visitantes: {vitorias_visitantes}")
+    print(f"Empates: {empates}")
+
+    lider = ordenar_classificacao()[0]
+    print(f"Equipe líder da classificação: {lider['nome']} ({lider['PTS']} pontos)")
+
+    ataque = melhor_ataque()
+    if ataque is None:
+        print("Melhor ataque: informações insuficientes.")
+    else:
+        print(f"Equipe com melhor ataque: {ataque['nome']} ({ataque['GP']} gols)")
+
+    defesa = melhor_defesa()
+    if defesa is None:
+        print("Melhor defesa: informações insuficientes.")
+    else:
+        print(f"Equipe com melhor defesa: {defesa['nome']} "
+              f"({defesa['GC'] / defesa['PJ']:.2f} gols sofridos por jogo)")
+
+    aproveitamento = maior_aproveitamento()
+    if aproveitamento is None:
+        print("Maior aproveitamento: informações insuficientes.")
+    else:
+        print(f"Equipe com maior aproveitamento: {aproveitamento['nome']} "
+              f"({calcular_aproveitamento(aproveitamento):.2f}%)")
+
+    mais_gols = partida_mais_gols()
+    print(f"Partida com mais gols: {descrever_partida(mais_gols)} "
+          f"({total_gols_partida(mais_gols)} gols)")
+
+    goleada = partida_maior_diferenca()
+    print(f"Partida com maior diferença de gols: {descrever_partida(goleada)} "
+          f"(diferença de {diferenca_gols(goleada)})")
+
+
+def main():
+    """Mostra o menu e chama a função da opção escolhida, até o usuário encerrar."""
+    while True:
+        exibir_menu()
+        opcao = input("Informe a opção desejada: ").strip()
+
+        match opcao:
+            case "1":
+                cadastrar_equipe()
+            case "2":
+                listar_equipes()
+            case "3":
+                registrar_partida()
+            case "4":
+                consultar_equipe()
+            case "5":
+                listar_resultados()
+            case "6":
+                gerar_classificacao()
+            case "7":
+                resumo_campeonato()
+            case "8":
+                alterar_equipe()
+            case "9":
+                excluir_equipe()
+            case "10":
+                visualizar_matriz_confrontos()
+            case "11":
+                analise_estatistica()
+            case "12":
+                ranking_aproveitamento()
+            case "13":
+                realizar_busca_recursiva()
+            case "14":
+                calcular_gols_recursivo()
+            case "15":
+                relatorio_consolidado()
+            case "0":
+                print("Encerrando o ChampPy. Até logo!")
+                break
+            case _:
+                print("Opção inválida! Tente novamente.")
+
+
+main()
